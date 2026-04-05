@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Weather AI App</title>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+body {
+    font-family: Arial;
+    text-align: center;
+    background: linear-gradient(to right, #4facfe, #00f2fe);
+    color: white;
+    margin: 0;
+}
+
+.container { padding: 20px; }
+
+input, button {
+    padding: 10px;
+    margin: 5px;
+    border-radius: 5px;
+    border: none;
+}
+
+button { cursor: pointer; }
+
+.card {
+    background: rgba(0,0,0,0.3);
+    padding: 15px;
+    border-radius: 10px;
+    margin-top: 20px;
+}
+
+.forecast, .hourly {
+    display: flex;
+    overflow-x: auto;
+}
+
+.day, .hour {
+    background: rgba(255,255,255,0.2);
+    margin: 10px;
+    padding: 10px;
+    border-radius: 10px;
+    min-width: 100px;
+}
+
+.chatbox {
+    margin-top: 20px;
+    background: rgba(0,0,0,0.3);
+    padding: 15px;
+    border-radius: 10px;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+    <h1>🌦️ Weather AI App</h1>
+
+    <input id="city" placeholder="Enter city">
+    <button onclick="getWeather()">Search</button>
+    <button onclick="getLocationWeather()">📍 My Location</button>
+
+    <div id="weather" class="card"></div>
+
+    <h3>📅 Forecast</h3>
+    <div id="forecast" class="forecast"></div>
+
+    <h3>⏰ Hourly</h3>
+    <div id="hourly" class="hourly"></div>
+
+    <canvas id="chart"></canvas>
+
+    <!-- 🤖 Chatbot -->
+    <div class="chatbox">
+        <h3>🤖 Ask Weather AI</h3>
+        <input id="chatInput" placeholder="Ask something...">
+        <button onclick="chat()">Ask</button>
+        <p id="chatOutput"></p>
+    </div>
+</div>
+
+<script>
+const apiKey = "f2832340716be99fa118968cbcda5056";
+
+// 🔍 Search weather
+function getWeather() {
+    const city = document.getElementById("city").value.trim();
+    if (!city) return alert("Enter city!");
+    fetchWeather(`q=${city}`);
+}
+
+// 📍 Auto location
+function getLocationWeather() {
+    navigator.geolocation.getCurrentPosition(
+        pos => {
+            const lat = pos.coords.latitude;
+            const lon = pos.coords.longitude;
+            fetchWeather(`lat=${lat}&lon=${lon}`);
+        },
+        () => alert("Location permission denied ❌")
+    );
+}
+
+// 🌦️ Fetch weather
+function fetchWeather(query) {
+
+    fetch(`https://api.openweathermap.org/data/2.5/weather?${query}&appid=${apiKey}&units=metric`)
+    .then(res => res.json())
+    .then(data => {
+
+        if (data.cod != 200) {
+            document.getElementById("weather").innerHTML = "❌ Error fetching weather";
+            return;
+        }
+
+        document.getElementById("weather").innerHTML = `
+            <h2>${data.name}</h2>
+            <h1>${data.main.temp}°C</h1>
+            <p>${data.weather[0].description}</p>
+        `;
+    });
+
+    fetch(`https://api.openweathermap.org/data/2.5/forecast?${query}&appid=${apiKey}&units=metric`)
+    .then(res => res.json())
+    .then(data => {
+
+        if (!data.list) return;
+
+        const daily = data.list.filter(i => i.dt_txt.includes("12:00:00"));
+        document.getElementById("forecast").innerHTML =
+            daily.map(d => `<div class="day">${d.main.temp}°C</div>`).join("");
+
+        const hourly = data.list.slice(0, 8);
+        document.getElementById("hourly").innerHTML =
+            hourly.map(h => `<div class="hour">${h.main.temp}°C</div>`).join("");
+
+        const temps = hourly.map(h => h.main.temp);
+        const labels = hourly.map(h => h.dt_txt.split(" ")[1].slice(0,5));
+
+        if (window.myChart) window.myChart.destroy();
+
+        window.myChart = new Chart(document.getElementById("chart"), {
+            type: "line",
+            data: {
+                labels: labels,
+                datasets: [{
+                    label: "Temp °C",
+                    data: temps
+                }]
+            }
+        });
+    });
+}
+
+// 🤖 Chatbot FIXED
+function chat() {
+    const input = document.getElementById("chatInput");
+    const msg = input.value.toLowerCase().trim();
+
+    if (!msg) {
+        document.getElementById("chatOutput").innerText = "❗ Type something!";
+        return;
+    }
+
+    let reply = "I can help with weather 🌦️";
+
+    if (msg.includes("hot")) reply = "It's hot 🌡️ Stay hydrated!";
+    else if (msg.includes("cold")) reply = "It's cold ❄️ Wear warm clothes!";
+    else if (msg.includes("rain")) reply = "Rain expected 🌧️ Take umbrella!";
+    else if (msg.includes("weather")) reply = "Check above for live weather 👆";
+    else if (msg.includes("hello") || msg.includes("hi")) reply = "Hey there 👋";
+
+    document.getElementById("chatOutput").innerText = reply;
+    input.value = "";
+}
+</script>
+
+</body>
+</html>
